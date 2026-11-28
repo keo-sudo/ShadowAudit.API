@@ -207,7 +207,9 @@ public class FootprintChecker
 
         if (missing && site.MissingText.Length > 0) return "no_existe";
         if (exists) return "existe";
-        return missing ? "no_existe" : "indeterminado";
+        if (missing) return "no_existe";
+        // 404 o 410 donde el sitio espera 200: la pagina del perfil no existe.
+        return (r.StatusCode is 404 or 410) && site.ExistsCode != r.StatusCode ? "no_existe" : "indeterminado";
     }
 
     // Con cientos de sitios es normal aparecer en varios: sube a medio desde 10 coincidencias.

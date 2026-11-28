@@ -48,7 +48,8 @@ public class FootprintCheckerTests
     {
         Assert.Equal("existe", FootprintChecker.Classify(Sitio, Resp(200, "hola perfil de keo")));
         Assert.Equal("no_existe", FootprintChecker.Classify(Sitio, Resp(404, "no encontrado")));
-        Assert.Equal("indeterminado", FootprintChecker.Classify(Sitio, Resp(404, "")));
+        Assert.Equal("no_existe", FootprintChecker.Classify(Sitio, Resp(404, "")));
+        Assert.Equal("no_existe", FootprintChecker.Classify(Sitio, Resp(410, "")));
         Assert.Equal("indeterminado", FootprintChecker.Classify(Sitio, Resp(200, "pagina cualquiera")));
         Assert.Equal("indeterminado", FootprintChecker.Classify(Sitio, Resp(403, "perfil")));
         Assert.Equal("indeterminado", FootprintChecker.Classify(Sitio, null));
