@@ -64,6 +64,10 @@ public class FootprintController : ControllerBase
             found = results.Count(r => r.Status == "existe"),
             total = results.Count,
                 unclear = results.Count(r => r.Status == "indeterminado"),
+                unclearReasons = results.Where(r => r.Status == "indeterminado")
+                    .GroupBy(r => r.Reason ?? "otro")
+                    .OrderByDescending(g => g.Count())
+                    .Select(g => new { reason = g.Key, count = g.Count(), sample = g.Take(3).Select(r => r.Site) }),
                 manual = FootprintChecker.ManualLinks(request.Username),
                 results = results.Where(r => r.Status == "existe").Select(r => new { site = r.Site, category = r.Category, url = r.Url }),
             note = "Usa solo tus propios nombres de usuario. 'indeterminado' significa que el sitio no dio una respuesta clara (bloqueo, redirección o error). El nombre de usuario consultado no se guarda.",

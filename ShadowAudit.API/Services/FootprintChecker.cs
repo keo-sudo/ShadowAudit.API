@@ -9,7 +9,7 @@ public record FootprintSite(
     int ExistsCode, string ExistsText, int MissingCode, string MissingText, string StripChars,
     bool AccountInHost = false);
 
-public record FootprintResult(string Site, string Status, string? Url = null, string? Category = null);
+public record FootprintResult(string Site, string Status, string? Url = null, string? Category = null, string? Reason = null);
 
 public static class UsernameRules
 {
@@ -167,7 +167,9 @@ public class FootprintChecker
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(SiteTimeout);
             var response = await FetchAsync(site, url, cts.Token);
-            return new FootprintResult(site.Name, Classify(site, response), profile, site.Category);
+            var status = Classify(site, response);
+            var reason = status != "indeterminado" ? null : response is null ? "sin_respuesta" : $"http_{response.StatusCode}";
+            return new FootprintResult(site.Name, status, profile, site.Category, reason);
         }
         finally
         {
