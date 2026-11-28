@@ -29,13 +29,15 @@ public class FootprintRedirectTests
     public async Task Sigue_una_redireccion_y_clasifica_la_respuesta_final()
     {
         var (checker, handler) = Build(
-            r => r.Uri.AbsolutePath == "/keo" ? Redirect("https://sitio.test/perfil/keo") : Page("perfil de keo"),
+            r => r.Uri.AbsolutePath == "/keo" ? Redirect("https://sitio.test/perfil/keo")
+                : r.Uri.AbsolutePath == "/perfil/keo" ? Page("perfil de keo")
+                : new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("no encontrado") },
             Sitio());
 
         var results = await checker.CheckAsync("keo", CancellationToken.None);
 
         Assert.Equal("existe", results.Single().Status);
-        Assert.Equal(2, handler.Sent.Count);
+        Assert.Equal(3, handler.Sent.Count);
     }
 
     [Fact]

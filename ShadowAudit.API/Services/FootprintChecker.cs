@@ -169,12 +169,31 @@ public class FootprintChecker
             var response = await FetchAsync(site, url, cts.Token);
             var status = Classify(site, response);
             var reason = status != "indeterminado" ? null : response is null ? "sin_respuesta" : $"http_{response.StatusCode}";
+            if (status == "existe")
+            {
+                // Control: un usuario falso con la misma forma no debe aparecer como existente.
+                var fake = Uri.EscapeDataString(FakeName(name));
+                var control = await FetchAsync(site, site.UrlTemplate.Replace("{account}", fake), cts.Token);
+                if (Classify(site, control) == "existe")
+                {
+                    status = "indeterminado";
+                    reason = "control_falla";
+                }
+            }
             return new FootprintResult(site.Name, status, profile, site.Category, reason);
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    // Nombre falso con la misma forma: si el usuario tiene punto, conserva lo de antes del punto.
+    private static string FakeName(string name)
+    {
+        var random = Guid.NewGuid().ToString("N")[..12];
+        var dot = name.IndexOf(".", StringComparison.Ordinal);
+        return dot > 0 ? name[..dot] + "." + random : random;
     }
 
     // Los subdominios no admiten punto ni guion bajo en el usuario.
