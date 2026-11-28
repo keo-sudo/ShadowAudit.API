@@ -6,7 +6,8 @@ namespace ShadowAudit.API.Services;
 
 public record FootprintSite(
     string Name, string UrlTemplate, string ProfileTemplate, string Category,
-    int ExistsCode, string ExistsText, int MissingCode, string MissingText, string StripChars);
+    int ExistsCode, string ExistsText, int MissingCode, string MissingText, string StripChars,
+    bool AccountInHost = false);
 
 public record FootprintResult(string Site, string Status, string? Url = null, string? Category = null);
 
@@ -50,6 +51,7 @@ public static class FootprintCatalog
             var cat = Str(s, "cat");
             if (name.Length == 0 || BlockedCategories.Contains(cat)) continue;
             if (!uri.StartsWith("https://", StringComparison.Ordinal) || !uri.Contains("{account}")) continue;
+            if (IsSearchPage(uri)) continue;
             if (!s.TryGetProperty("e_code", out var ec) || ec.ValueKind != JsonValueKind.Number) continue;
             if (!s.TryGetProperty("m_code", out var mc) || mc.ValueKind != JsonValueKind.Number) continue;
 
@@ -57,9 +59,24 @@ public static class FootprintCatalog
             if (!pretty.Contains("{account}")) pretty = uri;
 
             list.Add(new FootprintSite(name, uri, pretty, cat, ec.GetInt32(), Str(s, "e_string"),
-                mc.GetInt32(), Str(s, "m_string"), Str(s, "strip_bad_char")));
+                mc.GetInt32(), Str(s, "m_string"), Str(s, "strip_bad_char"), InHost(uri)));
         }
         return list;
+    }
+
+    // Paginas de busqueda: siempre responden bien y dan falsos positivos.
+    private static bool IsSearchPage(string uri) =>
+        uri.Contains("search", StringComparison.OrdinalIgnoreCase)
+        || uri.Contains("query=", StringComparison.OrdinalIgnoreCase)
+        || uri.Contains("?q=", StringComparison.OrdinalIgnoreCase)
+        || uri.Contains("&q=", StringComparison.OrdinalIgnoreCase);
+
+    // True si {account} va en el dominio (subdominio), por ejemplo https://{account}.sitio.com
+    private static bool InHost(string uri)
+    {
+        var hostEnd = uri.IndexOf("/", 8, StringComparison.Ordinal);
+        var at = uri.IndexOf("{account}", StringComparison.Ordinal);
+        return hostEnd < 0 || at < hostEnd;
     }
 
     private static bool Has(JsonElement e, string p)
@@ -103,8 +120,13 @@ public class FootprintChecker
     };
 
     private readonly SiteProbe _probe;
+    private readonly IReadOnlyList<FootprintSite>? _sites;
 
-    public FootprintChecker(SiteProbe probe) => _probe = probe;
+    public FootprintChecker(SiteProbe probe, IReadOnlyList<FootprintSite>? sites = null)
+    {
+        _probe = probe;
+        _sites = sites;
+    }
 
     public static IEnumerable<object> ManualLinks(string username) =>
         ManualSites.Select(s => (object)new
@@ -116,9 +138,10 @@ public class FootprintChecker
     public async Task<List<FootprintResult>> CheckAsync(
         string username, CancellationToken ct, IReadOnlyCollection<string>? categories = null)
     {
-        var sites = FootprintCatalog.Sites
+        var sites = (_sites ?? FootprintCatalog.Sites)
             .Where(s => categories is null || categories.Count == 0
                         || categories.Contains(s.Category, StringComparer.OrdinalIgnoreCase))
+            .Where(s => !s.AccountInHost || HostSafe(username))
             .ToList();
 
         using var gate = new SemaphoreSlim(MaxParallel);
@@ -143,12 +166,31 @@ public class FootprintChecker
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(SiteTimeout);
-            var response = await _probe.GetAsync(url, MaxBodyBytes, cts.Token);
+            var response = await FetchAsync(site, url, cts.Token);
             return new FootprintResult(site.Name, Classify(site, response), profile, site.Category);
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    // Los subdominios no admiten punto ni guion bajo en el usuario.
+    private static bool HostSafe(string username) => !username.Contains(".") && !username.Contains("_");
+
+    // Si la primera respuesta no es clara, sigue hasta 3 redirecciones. Cada salto pasa por SiteProbe.
+    private async Task<ProbeResponse?> FetchAsync(FootprintSite site, string url, CancellationToken ct)
+    {
+        for (var hop = 0; ; hop++)
+        {
+            var response = await _probe.GetAsync(url, MaxBodyBytes, ct);
+            if (response is null || Classify(site, response) != "indeterminado") return response;
+            if (response.StatusCode < 300 || response.StatusCode > 399 || response.Location is null || hop >= 3)
+                return response;
+
+            if (!Uri.TryCreate(new Uri(url), response.Location, out var next) || next.Scheme != Uri.UriSchemeHttps)
+                return response;
+            url = next.AbsoluteUri;
         }
     }
 
