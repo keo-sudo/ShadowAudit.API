@@ -31,5 +31,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Data\wmn-data.json" LogicalName="wmn-data.json" />
     <EmbeddedResource Include="Data\oui.txt" LogicalName="oui.txt" />
+    <EmbeddedResource Include="Data\geoip-v4.txt" LogicalName="geoip-v4.txt" />
   </ItemGroup>
 </Project>

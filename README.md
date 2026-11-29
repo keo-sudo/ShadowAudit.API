@@ -279,6 +279,8 @@ La lista de sitios del módulo de huella digital proviene de [WhatsMyName](https
 
 Los fabricantes de las direcciones MAC (OUI) salen del registro público de la IEEE y se incluyen en `ShadowAudit.API/Data/oui.txt`.
 
+El país de cada IP sale de la base abierta IPtoASN (licencia PDDL), incluida en `ShadowAudit.API/Data/geoip-v4.txt`. La consulta es local: ninguna IP sale del servidor.
+
 ## Hoja de ruta
 
 - [x] Autenticación, 2FA con códigos de recuperación, sesiones revocables y registro de auditoría

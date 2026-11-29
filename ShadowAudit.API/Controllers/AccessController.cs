@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -50,7 +50,7 @@ public class AccessController : ControllerBase
             .Select(a => new AccessEvent(a.Action, a.IpAddress, a.UserAgent, a.CreatedAt))
             .ToListAsync(ct);
 
-        var result = AccessAudit.Analyze(events, now);
+        var result = AccessAudit.Analyze(events, now, GeoIp.Country);
         await WriteAudit(uid);
 
         FindingSaveResult? finding = null;
@@ -66,6 +66,7 @@ public class AccessController : ControllerBase
             failedLast24h = result.FailedLast24h,
             newIps = result.NewIps,
             newDevices = result.NewDevices,
+            newCountries = result.NewCountries ?? Array.Empty<string>(),
             findings = result.Findings,
             note = "Solo se revisa el registro de accesos de tu cuenta en ShadowAudit. Las IPs se muestran con el último número oculto.",
             finding
