@@ -94,8 +94,8 @@ Estos módulos no escanean nada por sí mismos: analizan datos que el usuario ap
 ### Huella digital (OSINT)
 - `POST /api/footprint/username`: revisa si un nombre de usuario propio existe en unos 550 sitios (redes, juegos, tecnología, programación, etc.) usando la lista abierta WhatsMyName. Acepta un filtro opcional `categories`. Sigue hasta 3 redirecciones simples y omite páginas de búsqueda. Cada coincidencia se confirma con un usuario falso parecido para descartar sitios que dicen que existe a todos.
 - Cada sitio responde `existe`, `no_existe` o `indeterminado` (el sitio bloquea, redirige o no responde). Límite: 5 consultas por hora por IP.
-- La respuesta incluye `found` (sitios donde existe, con enlace), `unclear` y `manual`: enlaces para revisar a mano las redes que bloquean consultas automáticas (Instagram, TikTok, X, Facebook, etc.).
-- Limitaciones: la detección depende de las reglas de cada sitio, así que puede haber falsos positivos y muchos resultados `indeterminado`. Se excluyen sitios de contenido adulto, archivados y los que exigen cabeceras especiales o protección anti-bots.
+- La respuesta incluye `found` (sitios donde existe, con enlace), `unclear` (con `unclearReasons`: cuántos y por qué motivo, por ejemplo `http_403` si el sitio bloquea o `control_falla` si dice que existe a todos los usuarios) y `manual`: enlaces para revisar a mano las redes que bloquean consultas automáticas (Instagram, TikTok, X, Facebook, etc.).
+- Limitaciones: la detección depende de las reglas de cada sitio, así que puede haber falsos positivos y muchos resultados `indeterminado`. Se excluyen sitios de contenido adulto, archivados y los que exigen cabeceras especiales (salvo `User-Agent`, que la API manda con su propio nombre) o protección anti-bots. Un resultado `indeterminado` no significa que la cuenta no exista, solo que no se pudo verificar.
 
 ### Red y wifi
 - `POST /api/network/wifi`: analiza la salida de `netsh wlan show interfaces`.
