@@ -56,7 +56,10 @@ public class NetworkController : ControllerBase
         if (request.KnownMacs?.Any(m => DeviceAudit.NormalizeMac(m) is null) == true)
             return BadRequest(new { message = "Alguna MAC conocida no es válida. Usa el formato aa-bb-cc-dd-ee-ff." });
 
-        var audit = DeviceAudit.Analyze(request.Output, request.KnownMacs);
+        if (request.Names is { Count: > 256 })
+            return BadRequest(new { message = "Puedes enviar hasta 256 nombres." });
+
+        var audit = DeviceAudit.Analyze(request.Output, request.KnownMacs, request.RouterList, request.Names);
         if (audit is null)
             return BadRequest(new { message = "No encontré dispositivos. Pega la salida completa de: arp -a" });
 
