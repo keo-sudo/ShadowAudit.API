@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Text.RegularExpressions;
 using ShadowAudit.API.Models;
@@ -16,7 +16,7 @@ public record NetworkDevicesRequest(
     [StringLength(100, ErrorMessage = "La etiqueta no puede pasar de 100 caracteres.")]
     string? Label = null);
 
-public record NetworkDevice(string Ip, string Mac, string Type, bool PrivateMac, bool? Known);
+public record NetworkDevice(string Ip, string Mac, string Type, bool PrivateMac, bool? Known, string? Vendor = null);
 
 public record DevicesAudit(
     string Risk, int Total, int Unknown, List<NetworkDevice> Devices, List<string> SharedMacs, string Advice);
@@ -51,7 +51,8 @@ public static class DeviceAudit
 
             var firstByte = Convert.ToInt32(mac[..2], 16);
             devices.Add(new NetworkDevice(ip.ToString(), mac, m.Groups[3].Value,
-                (firstByte & 0x02) != 0, known.Count == 0 ? null : known.Contains(mac)));
+                (firstByte & 0x02) != 0, known.Count == 0 ? null : known.Contains(mac),
+                (firstByte & 0x02) != 0 ? null : OuiCatalog.Vendor(mac)));
         }
         if (devices.Count == 0) return null;
 

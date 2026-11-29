@@ -277,6 +277,8 @@ Todo se puede definir con variables de entorno (en `appsettings` los `__` son `:
 
 La lista de sitios del módulo de huella digital proviene de [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (licencia CC BY-SA 4.0) y se incluye en `ShadowAudit.API/Data/wmn-data.json`. Ese archivo conserva su licencia original.
 
+Los fabricantes de las direcciones MAC (OUI) salen del registro público de la IEEE y se incluyen en `ShadowAudit.API/Data/oui.txt`.
+
 ## Hoja de ruta
 
 - [x] Autenticación, 2FA con códigos de recuperación, sesiones revocables y registro de auditoría

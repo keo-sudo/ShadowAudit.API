@@ -30,5 +30,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\wmn-data.json" LogicalName="wmn-data.json" />
+    <EmbeddedResource Include="Data\oui.txt" LogicalName="oui.txt" />
   </ItemGroup>
 </Project>
