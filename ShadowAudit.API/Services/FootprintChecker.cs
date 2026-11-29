@@ -43,7 +43,7 @@ public static class FootprintCatalog
         foreach (var s in doc.RootElement.GetProperty("sites").EnumerateArray())
         {
             // Solo sitios que se pueden revisar con un GET simple.
-            if (Has(s, "post_body") || Has(s, "headers") || Has(s, "protection")) continue;
+            if (Has(s, "post_body") || NeedsProtection(s) || NeedsHeaders(s)) continue;
             if (s.TryGetProperty("valid", out var valid) && valid.ValueKind == JsonValueKind.False) continue;
 
             var name = Str(s, "name");
@@ -79,6 +79,20 @@ public static class FootprintCatalog
         return hostEnd < 0 || at < hostEnd;
     }
 
+    // Solo se acepta el sitio si el unico encabezado que pide es User-Agent (la API manda el suyo, honesto).
+    private static bool NeedsHeaders(JsonElement s)
+    {
+        if (!s.TryGetProperty("headers", out var h) || h.ValueKind != JsonValueKind.Object) return false;
+        return h.EnumerateObject().Any(p => !p.Name.Equals("User-Agent", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // La proteccion "user-agent" no impide un GET simple: la API manda su propio User-Agent honesto.
+    private static bool NeedsProtection(JsonElement s)
+    {
+        if (!s.TryGetProperty("protection", out var p) || p.ValueKind != JsonValueKind.Array) return Has(s, "protection");
+        return p.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String
+            || !string.Equals(x.GetString(), "user-agent", StringComparison.OrdinalIgnoreCase));
+    }
     private static bool Has(JsonElement e, string p)
     {
         if (!e.TryGetProperty(p, out var v)) return false;
