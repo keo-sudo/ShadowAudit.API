@@ -20,15 +20,15 @@ public class DeviceGuessTests
 
     [Fact]
     public void Un_vivobook_de_asus_no_es_un_celular_vivo() =>
-        Assert.Contains("PC", DeviceGuess.Describe("ASUS-Vivobook", "ASUSTek COMPUTER INC.", false));
+        Assert.Null(DeviceGuess.Describe("ASUS-Vivobook", "ASUSTek COMPUTER INC.", false));
 
     [Fact]
     public void Adivina_por_fabricante() =>
         Assert.Contains("Router", DeviceGuess.Describe(null, "TP-LINK TECHNOLOGIES CO.,LTD.", false));
 
     [Fact]
-    public void Una_mac_privada_sin_nombre_se_explica() =>
-        Assert.Contains("MAC privada", DeviceGuess.Describe(null, null, true));
+    public void Una_mac_privada_sin_nombre_no_se_adivina() =>
+        Assert.Null(DeviceGuess.Describe(null, null, true));
 
     [Fact]
     public void Sin_pistas_devuelve_null() => Assert.Null(DeviceGuess.Describe(null, null, false));

@@ -35,7 +35,7 @@ public static class DeviceGuess
     private static readonly (Regex Pattern, string Kind)[] ByVendor = Build(
         (@"tp-?link|d-?link|tenda|netgear|zte|ubiquiti|mikrotik|linksys|totolink|mercusys", "Router, repetidor o access point"),
         ("microsoft", "Adaptador virtual de Windows (WSL, Hyper-V o Docker)"),
-        (@"gigabyte|asustek|micro-?star|asrock|intel|realtek|dell|lenovo|hewlett|acer|compal|quanta|wistron|pegatron|liteon|azurewave|foxconn|hon hai", "PC o laptop (por su tarjeta de red)"),
+        
         ("apple", "Dispositivo Apple"),
         ("samsung", "Samsung (celular, tablet o TV)"),
         ("xiaomi", "Xiaomi (celular, tablet o aparato del hogar)"),
@@ -58,6 +58,6 @@ public static class DeviceGuess
             foreach (var (pattern, kind) in ByVendor)
                 if (pattern.IsMatch(vendor)) return kind;
 
-        return privateMac ? "MAC privada: suele ser un celular, tablet o laptop con privacidad activada" : null;
+        return null;
     }
 }
