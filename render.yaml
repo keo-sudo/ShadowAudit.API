@@ -1,0 +1,29 @@
+# Blueprint de Render: crea el servicio web a partir del Dockerfile.
+# Las variables con sync:false se piden al crear el servicio (nunca se guardan en Git).
+services:
+  - type: web
+    name: shadowaudit-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/config
+    envVars:
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "10000"
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: ForwardedHeaders__Enabled
+        value: "true"
+      - key: ForwardedHeaders__TrustAllProxies
+        value: "true"
+      - key: Registration__Open
+        value: "true"
+      - key: JwtSettings__SecretKey
+        generateValue: true
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: VirusTotal__ApiKey
+        sync: false
+      - key: AbuseIPDB__ApiKey
+        sync: false
+      - key: Abstract__ApiKey
+        sync: false

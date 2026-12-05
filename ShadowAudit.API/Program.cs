@@ -374,6 +374,17 @@ if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
         }
     }
 
+    // Para hosting donde la API SOLO es alcanzable a traves del proxy del proveedor (Render, Railway, etc.)
+    // y no se conoce la IP de ese proxy: se acepta el X-Forwarded-For del unico proxy delante.
+    // No lo actives si la API se puede abrir directamente desde internet.
+    if (app.Configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
+    {
+        forwardedOptions.KnownProxies.Clear();
+#pragma warning disable CS0618
+        forwardedOptions.KnownNetworks.Clear();
+#pragma warning restore CS0618
+    }
+
     app.UseForwardedHeaders(forwardedOptions);
 }
 

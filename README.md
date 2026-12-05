@@ -282,7 +282,21 @@ Todo se puede definir con variables de entorno (en `appsettings` los `__` son `:
 | `DataProtection__KeysPath` | Carpeta persistente para las claves de cifrado del 2FA |
 | `Database__MigrateOnStartup` | `true` aplica las migraciones al arrancar (apagado por defecto; Docker Compose lo enciende) |
 | `ForwardedHeaders__Enabled` y `ForwardedHeaders__KnownProxies__0` | Detrás de un proxy inverso, lee la IP real del cliente, y **solo** si la petición viene de un proxy listado |
+| `ForwardedHeaders__TrustAllProxies` | `true` acepta el proxy del proveedor (Render, etc.) sin saber su IP. Solo si la API únicamente se alcanza a través de él |
+| `ASPNETCORE_HTTP_PORTS` | Puerto donde escucha la API (en Render, `10000`) |
+| `Abstract__ApiKey` | Clave de Abstract API para comprobar que el buzón de un correo exista (opcional) |
 | `Cors__AllowedOrigins__0` | Origen permitido para un frontend (cerrado por defecto) |
+
+## Publicarla en internet (Render + Neon, plan gratis)
+
+El archivo `render.yaml` describe el servicio. Pasos:
+
+1. **Base de datos:** crea un proyecto en [Neon](https://neon.tech) y copia los datos de conexión (con *Connection pooling* apagado). Arma la cadena para Npgsql:
+   `Host=<host>;Database=<base>;Username=<usuario>;Password=<contraseña>;SSL Mode=Require`
+2. **Servidor:** en [Render](https://render.com), *New → Blueprint*, elige este repositorio y completa las variables que pide (la cadena de Neon y las claves de VirusTotal, AbuseIPDB y Abstract). La clave de los tokens JWT se genera sola.
+3. Al terminar el despliegue, abre la dirección `https://….onrender.com`. Las migraciones se aplican solas al arrancar.
+
+Limitaciones del plan gratis: el servicio se duerme tras 15 minutos sin visitas (la primera carga tarda cerca de un minuto) y su disco no es persistente, así que las claves de cifrado del 2FA se pierden al reiniciar. Por eso, en la demo pública no actives el 2FA, o usa un disco persistente (plan de pago) y apunta `DataProtection__KeysPath` a él.
 
 ## Créditos
 
