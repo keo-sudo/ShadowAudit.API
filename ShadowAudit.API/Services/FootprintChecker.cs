@@ -123,14 +123,7 @@ public class FootprintChecker
     {
         ("Instagram", "https://www.instagram.com/{u}/"),
         ("TikTok", "https://www.tiktok.com/@{u}"),
-        ("X (Twitter)", "https://x.com/{u}"),
-        ("Facebook", "https://www.facebook.com/{u}"),
-        ("Threads", "https://www.threads.net/@{u}"),
-        ("Snapchat", "https://www.snapchat.com/add/{u}"),
-        ("YouTube", "https://www.youtube.com/@{u}"),
-        ("Telegram", "https://t.me/{u}"),
-        ("LinkedIn", "https://www.linkedin.com/in/{u}"),
-        ("Twitch", "https://www.twitch.tv/{u}")
+        ("X (Twitter)", "https://x.com/{u}")
     };
 
     private readonly SiteProbe _probe;

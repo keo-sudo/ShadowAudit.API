@@ -299,7 +299,6 @@ public class AuthTests
     [InlineData("POST", "/api/auth/change-password")]
     [InlineData("GET", "/api/2fa/status")]
     [InlineData("POST", "/api/2fa/setup")]
-    [InlineData("POST", "/api/passwords/check")]
     [InlineData("GET", "/api/report")]
     [InlineData("GET", "/api/findings")]
     public async Task Protected_endpoints_require_a_token(string method, string url)

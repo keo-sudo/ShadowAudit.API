@@ -78,3 +78,51 @@ public static class FakeSites
         return Response(HttpStatusCode.NotFound);
     }
 }
+
+// Comprobador de dominios de correo falso: por defecto todos los dominios reciben correo.
+public sealed class FakeMailDomainChecker : IMailDomainChecker
+{
+    public HashSet<string> Missing { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool Unknown { get; set; }
+
+    public List<string> Asked { get; } = new();
+
+    public Task<bool?> CanReceiveMailAsync(string domain, CancellationToken ct)
+    {
+        Asked.Add(domain);
+        if (Unknown) return Task.FromResult<bool?>(null);
+        return Task.FromResult<bool?>(!Missing.Contains(domain));
+    }
+}
+
+// Verificador de buzones falso: por defecto "no se pudo saber" (null), como sin clave.
+public sealed class FakeEmailVerifier : IEmailVerifier
+{
+    public bool? Result { get; set; }
+
+    public List<string> Asked { get; } = new();
+
+    public Task<bool?> MailboxExistsAsync(string email, CancellationToken ct)
+    {
+        Asked.Add(email);
+        return Task.FromResult(Result);
+    }
+}
+
+// IP publica del servidor falsa: por defecto no hay ninguna (no se sale a internet en las pruebas).
+public sealed class FakeServerPublicIp : IServerPublicIp
+{
+    public string? Ip { get; set; }
+
+    public Task<string?> GetAsync(CancellationToken ct) => Task.FromResult(Ip);
+}
+
+// Ubicador de ciudades falso: por defecto no conoce ninguna (no se sale a internet en las pruebas).
+public sealed class FakeCityLocator : ICityLocator
+{
+    public Dictionary<string, string> Places { get; } = new();
+
+    public Task<string?> LocateAsync(string ip, CancellationToken ct) =>
+        Task.FromResult(Places.TryGetValue(ip, out var p) ? p : null);
+}

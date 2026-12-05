@@ -9,14 +9,18 @@ public record AccessEvent(string Action, string Ip, string UserAgent, DateTime A
 public record AccessResult(
     string Risk, bool HasBaseline, int LoginSuccesses, int FailedLast24h,
     IReadOnlyList<string> NewIps, IReadOnlyList<string> NewDevices, IReadOnlyList<string> Findings,
-    IReadOnlyList<string>? NewCountries = null);
+    IReadOnlyList<string>? NewCountries = null,
+    IReadOnlyList<AccessDevice>? Devices = null);
+
+// Un navegador en un sistema (ej. "Chrome en Windows") con su pais y fechas de uso.
+public record AccessDevice(string Name, string? Country, DateTime FirstUse, DateTime LastUse, int Logins, bool IsNew);
 
 // Revisa el registro de accesos de la propia cuenta y busca actividad rara.
 public static class AccessAudit
 {
     private static readonly string[] FailActions = { "LoginFailed", "LoginFailed2FA", "LoginBlocked" };
 
-    public static AccessResult Analyze(IReadOnlyCollection<AccessEvent> events, DateTime nowUtc, Func<string, string?>? countryOf = null)
+    public static AccessResult Analyze(IReadOnlyCollection<AccessEvent> events, DateTime nowUtc, Func<string, string?>? countryOf = null, Func<string, string?>? placeOf = null)
     {
         var findings = new List<string>();
         var risk = RiskLevels.Low;
@@ -97,7 +101,60 @@ public static class AccessAudit
         if (risk == RiskLevels.Low && hasBaseline)
             findings.Add("No se detectó actividad sospechosa en tu cuenta.");
 
-        return new AccessResult(risk, hasBaseline, successes.Count, failed, newIps, newDevices, findings, newCountries);
+        var devices = BuildDevices(successes, recentFrom, hasBaseline, placeOf ?? countryOf);
+        return new AccessResult(risk, hasBaseline, successes.Count, failed, newIps, newDevices, findings, newCountries, devices);
+    }
+
+    // Agrupa los ingresos por navegador + sistema + pais, como la lista de dispositivos de un servicio de streaming.
+    private static List<AccessDevice> BuildDevices(
+        List<AccessEvent> successes, DateTime recentFrom, bool hasBaseline, Func<string, string?>? countryOf) =>
+        successes
+            .GroupBy(e => (Name: DeviceName(e.UserAgent), Country: Place(e.Ip, countryOf)))
+            .Select(g => new AccessDevice(
+                g.Key.Name, g.Key.Country, g.Min(e => e.At), g.Max(e => e.At), g.Count(),
+                hasBaseline && g.Min(e => e.At) >= recentFrom))
+            .OrderByDescending(d => d.LastUse)
+            .ToList();
+
+    // Pais si se conoce; "Red local" si la IP es privada (tu propio equipo o red); null si no se pudo ubicar.
+    private static string? Place(string ip, Func<string, string?>? countryOf) =>
+        countryOf?.Invoke(ip) ?? (IsPrivate(ip) ? "Red local (tu equipo)" : null);
+
+    public static bool IsPrivate(string ip)
+    {
+        if (!IPAddress.TryParse(ip, out var a)) return false;
+        if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4();
+        if (IPAddress.IsLoopback(a)) return true;
+        if (a.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var b = a.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+        }
+        return a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || (a.GetAddressBytes()[0] & 0xFE) == 0xFC;
+    }
+
+    public static string DeviceName(string agent)
+    {
+        if (string.IsNullOrWhiteSpace(agent)) return "Dispositivo desconocido";
+        var a = agent;
+        string browser =
+            a.Contains("Edg/") ? "Edge" :
+            a.Contains("OPR/") || a.Contains("Opera") ? "Opera" :
+            a.Contains("Firefox/") ? "Firefox" :
+            a.Contains("Chrome/") || a.Contains("CriOS/") ? "Chrome" :
+            a.Contains("Safari/") ? "Safari" :
+            a.StartsWith("curl", StringComparison.OrdinalIgnoreCase) ? "curl" :
+            a.Contains("PostmanRuntime", StringComparison.OrdinalIgnoreCase) ? "Postman" :
+            "Navegador";
+        string os =
+            a.Contains("Windows") ? "Windows" :
+            a.Contains("Android") ? "Android" :
+            a.Contains("iPhone") ? "iPhone" :
+            a.Contains("iPad") ? "iPad" :
+            a.Contains("Mac OS X") || a.Contains("Macintosh") ? "Mac" :
+            a.Contains("Linux") ? "Linux" :
+            "";
+        return os.Length == 0 ? browser : $"{browser} en {os}";
     }
 
     // IP con el ultimo numero oculto y, si se conoce, el pais entre parentesis.

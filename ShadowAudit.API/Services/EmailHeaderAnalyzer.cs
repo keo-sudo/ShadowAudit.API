@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -22,10 +22,14 @@ public record EmailAnalysis(
     string? DkimDomain,
     int Hops,
     List<string> PublicIps,
-    List<EmailFinding> Findings);
+    List<EmailFinding> Findings,
+    string Summary = "",
+    int LinkCount = 0,
+    List<string>? LinkHosts = null,
+    bool BodyRead = false);
 
-// Análisis propio de cabeceras de correo. Heurístico: solo mira las cabeceras,
-// nunca el contenido, los enlaces ni los adjuntos.
+// Análisis propio de correos, todo local. Heurístico: mira las cabeceras y, si pegaste el correo
+// completo, busca señales de estafa en el texto y los enlaces (sin abrirlos ni mirar adjuntos).
 public static class EmailHeaderAnalyzer
 {
     // Marca -> dominio oficial
@@ -61,6 +65,7 @@ public static class EmailHeaderAnalyzer
     {
         var headers = ParseHeaders(raw);
         var findings = new List<EmailFinding>();
+        var reasons = new List<string>();
         var score = 0;
 
         void Add(string severity, string message, int points)
@@ -96,6 +101,9 @@ public static class EmailHeaderAnalyzer
         if (dmarc == "fail") Add("alta", "DMARC falló: el correo no cumple la política del dominio del remitente.", 4);
         else if (dmarc == "none") Add("baja", "El dominio del remitente no publica política DMARC.", 1);
 
+        if (spf == "fail" || dkim == "fail" || dmarc == "fail")
+            reasons.Add("no pasó las comprobaciones que prueban quién lo envió");
+
         // --- Remitente ---
         var (fromName, fromAddress) = ParseAddress(First(headers, "From"));
         var fromDomain = DomainOf(fromAddress);
@@ -121,7 +129,10 @@ public static class EmailHeaderAnalyzer
         else
         {
             if (replyToDomain is not null && !Aligned(fromDomain, replyToDomain))
+            {
                 Add("media", $"Las respuestas irían a otro dominio ({replyToDomain}) distinto del remitente ({fromDomain}).", 2);
+                reasons.Add("las respuestas irían a otra dirección");
+            }
 
             if (returnPathDomain is not null && !Aligned(fromDomain, returnPathDomain))
                 Add("baja", $"El dominio de rebote (Return-Path: {returnPathDomain}) no coincide con el del remitente. Es común en envíos masivos legítimos.", 1);
@@ -144,6 +155,7 @@ public static class EmailHeaderAnalyzer
                 if (Distance(fromDomain, brandDomain) <= 2)
                 {
                     Add("alta", $"El dominio {fromDomain} se parece mucho a {brandDomain}, pero no es el mismo.", 4);
+                    reasons.Add("el remitente imita el nombre de una empresa conocida");
                     lookalike = true;
                     break;
                 }
@@ -159,6 +171,7 @@ public static class EmailHeaderAnalyzer
                     if (fromDomain.Contains(label, StringComparison.OrdinalIgnoreCase))
                     {
                         Add("media", $"El dominio {fromDomain} contiene el nombre \"{label}\" pero no es el dominio oficial ({brandDomain}).", 3);
+                        reasons.Add("el remitente imita el nombre de una empresa conocida");
                         break;
                     }
                 }
@@ -174,6 +187,7 @@ public static class EmailHeaderAnalyzer
                     if (fromDomain == brandDomain || fromDomain.EndsWith("." + brandDomain)) continue;
 
                     Add("alta", $"El nombre visible menciona \"{label}\", pero el correo viene de {fromDomain}.", 3);
+                    reasons.Add("el remitente dice ser una empresa pero escribe desde otro dominio");
                     spoofedBrand = true;
                     break;
                 }
@@ -215,6 +229,11 @@ public static class EmailHeaderAnalyzer
             if (publicIps.Count >= 10) break;
         }
 
+        var body = EmailBodyAnalyzer.Analyze(raw, fromDomain);
+        score += body.Points;
+        findings.AddRange(body.Findings);
+        reasons.AddRange(body.Reasons);
+
         var (risk, verdict) = score switch
         {
             >= 7 => ("alto",
@@ -222,13 +241,32 @@ public static class EmailHeaderAnalyzer
             >= 3 => ("medio",
                 "Hay señales sospechosas. Verifica al remitente por otro medio antes de actuar."),
             _ => ("bajo",
-                "No se encontraron señales fuertes en las cabeceras. Esto NO garantiza que sea seguro: el análisis no mira el contenido, los enlaces ni los adjuntos.")
+                "No se encontraron señales fuertes de estafa. Esto NO garantiza que sea seguro: no se abren los enlaces ni los adjuntos.")
         };
+
+        var summary = BuildSummary(risk, reasons, body.Asks);
 
         return new EmailAnalysis(
             score, risk, verdict, spf, dkim, dmarc,
             fromName, fromAddress, fromDomain, replyToDomain, returnPathDomain, dkimDomain,
-            received.Count, publicIps, findings);
+            received.Count, publicIps, findings,
+            summary, body.LinkCount, body.LinkHosts, body.Readable);
+    }
+
+    // Resumen en una frase y en palabras simples, armado con las señales encontradas.
+    private static string BuildSummary(string risk, List<string> reasons, List<string> asks)
+    {
+        var items = reasons.Concat(asks).Distinct().Take(4).ToList();
+        var detail = items.Count == 0 ? string.Empty : ": " + string.Join(", ", items);
+
+        return risk switch
+        {
+            "alto" => "Es muy probable que sea una estafa" + detail + ".",
+            "medio" => "Tiene señales sospechosas" + detail + ".",
+            _ => items.Count == 0
+                ? "No encontramos señales claras de estafa, pero esto no es una garantía."
+                : "No parece una estafa clara, pero notamos algo" + detail + "."
+        };
     }
 
     private static List<KeyValuePair<string, string>> ParseHeaders(string raw)

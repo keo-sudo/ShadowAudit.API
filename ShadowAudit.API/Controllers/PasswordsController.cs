@@ -21,7 +21,7 @@ public record PasswordCheckRequest(
     string? Label = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/passwords")]
 public class PasswordsController : ControllerBase
 {
@@ -38,7 +38,6 @@ public class PasswordsController : ControllerBase
     public async Task<IActionResult> Check([FromBody] PasswordCheckRequest request, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
 
         var labelError = FindingStore.ValidateLabel(request.Label, out var findingLabel, request.Password);
         if (labelError is not null) return BadRequest(new { message = labelError });
@@ -46,7 +45,7 @@ public class PasswordsController : ControllerBase
         var breach = await _checker.CheckBreachAsync(request.Password, ct);
         var strength = PasswordCheckService.EvaluateStrength(request.Password);
 
-        await WriteAudit(userId.Value);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         // Una contraseña filtrada nunca puede tener buena nota, aunque parezca compleja.
         var score = strength.Score;
@@ -91,7 +90,7 @@ public class PasswordsController : ControllerBase
 
         // Hallazgo para el reporte (solo si el usuario mandó una etiqueta)
         FindingSaveResult? finding = null;
-        if (findingLabel is not null)
+        if (findingLabel is not null && userId is not null)
         {
             if (breach.Breached is null)
             {

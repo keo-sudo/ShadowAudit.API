@@ -68,8 +68,35 @@ builder.Services.AddHttpClient<PasswordCheckService>(client =>
     client.DefaultRequestHeaders.Add("Add-Padding", "true");
 });
 
+// Cliente para XposedOrNot (filtraciones de un correo). Es gratuito y no usa clave de API.
+builder.Services.AddHttpClient<BreachService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.xposedornot.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ShadowAudit-API");
+});
+
+// Cliente para Abstract API, servicio Email Reputation (comprueba que el buzón de un correo exista). La clave es opcional
+// ("Abstract:ApiKey"); sin ella no se verifica y la búsqueda de filtraciones sigue igual.
+builder.Services.AddHttpClient<IEmailVerifier, AbstractEmailVerifier>(client =>
+{
+    client.BaseAddress = new Uri("https://emailreputation.abstractapi.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ShadowAudit-API");
+});
+
 // Cliente para VirusTotal. La clave viene de user-secrets ("VirusTotal:ApiKey"),
 // nunca del código. Plan gratuito: 4 consultas por minuto y 500 por día, solo uso no comercial.
+builder.Services.AddHttpClient<IServerPublicIp, HttpServerPublicIp>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(3);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ShadowAudit-API");
+});
+builder.Services.AddHttpClient<ICityLocator, IpWhoCityLocator>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(4);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ShadowAudit-API");
+});
 builder.Services.AddHttpClient<VirusTotalService>(client =>
 {
     client.BaseAddress = new Uri("https://www.virustotal.com/api/v3/");
@@ -370,8 +397,11 @@ app.Use(async (context, next) =>
         var isDocs = path.StartsWithSegments("/scalar") || path.StartsWithSegments("/openapi");
         if (!isDocs)
         {
-            headers["Content-Security-Policy"] =
-                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+            // La API no sirve nada ejecutable. La página (wwwroot) solo puede usar sus propios
+            // archivos (sin scripts ni estilos en línea) y solo puede hablar con esta misma API.
+            headers["Content-Security-Policy"] = path.StartsWithSegments("/api")
+                ? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                : "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
         }
 
         // Las respuestas de la API (tokens, historial) no se deben guardar en caché
@@ -427,6 +457,15 @@ else
 
 app.UseHttpsRedirection();
 
+// Página de inicio (wwwroot/index.html)
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // El navegador debe preguntar siempre si la página cambió. Así un cambio de diseño se ve de inmediato
+    // y no se mezcla un estilo viejo guardado con una página nueva.
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache"
+});
+
 app.UseCors();
 
 app.UseRateLimiter();
@@ -434,6 +473,27 @@ app.UseRateLimiter();
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+// Registro abierto o cerrado. Abierto por defecto. Para cerrarlo (por ejemplo al publicar la API):
+//   "Registration": { "Open": false }   o la variable de entorno Registration__Open=false
+// Quien ya tiene cuenta sigue entrando normal.
+var registrationOpen = app.Configuration.GetValue("Registration:Open", true);
+app.Use(async (context, next) =>
+{
+    if (!registrationOpen
+        && HttpMethods.IsPost(context.Request.Method)
+        && context.Request.Path.StartsWithSegments("/api/auth/register"))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { message = "El registro está cerrado por ahora." });
+        return;
+    }
+
+    await next();
+});
+
+// La página lo consulta para saber si muestra «Crear cuenta». No revela nada sensible.
+app.MapGet("/api/config", () => Results.Ok(new { registrationOpen }));
 
 app.MapControllers();
 

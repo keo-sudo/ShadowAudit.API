@@ -12,7 +12,7 @@ using ShadowAudit.API.Services;
 namespace ShadowAudit.API.Controllers;
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/threats")]
 public class IpThreatsController : ControllerBase
 {
@@ -31,7 +31,6 @@ public class IpThreatsController : ControllerBase
     public async Task<IActionResult> CheckIp(string ip, [FromQuery] string? label, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
 
         if (ip.Length > 45 || !IPAddress.TryParse(ip, out var address))
             return BadRequest(new { message = "Escribe una dirección IP válida (IPv4 o IPv6)." });
@@ -43,7 +42,7 @@ public class IpThreatsController : ControllerBase
         if (labelError is not null) return BadRequest(new { message = labelError });
 
         var report = await _abuse.CheckIpAsync(address.ToString(), ct);
-        await WriteAudit(userId.Value);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         switch (report.Status)
         {
@@ -52,7 +51,7 @@ public class IpThreatsController : ControllerBase
                     var (risk, verdict) = Assess(report);
 
                     FindingSaveResult? finding = null;
-                    if (findingLabel is not null)
+                    if (findingLabel is not null && userId is not null)
                     {
                         finding = await FindingStore.SaveAsync(
                             _db, userId.Value, FindingSource.Ip, RiskNormalizer.FromText(risk), findingLabel, ct);

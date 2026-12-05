@@ -8,6 +8,14 @@ Todo se audita sobre **cuentas, dispositivos y sitios propios**, de forma ética
 
 > **Estado: en desarrollo.** Esta es una API solo de backend. Los módulos marcados como pendientes aparecen en la sección de hoja de ruta.
 
+## Interfaz web
+
+La API sirve una interfaz sencilla en `/` (carpeta `ShadowAudit.API/wwwroot`): una página de introducción y una página propia por revisión, con un estilo sobrio en escala de grises. Está pensada para personas sin conocimientos técnicos.
+
+- **Sin cuenta obligatoria.** Las revisiones (contraseña, huella digital, correo, foto, WiFi y puertos, IoT, IP y enlace) funcionan sin registrarse, con límites por IP. Solo piden cuenta lo personal: el informe, los accesos a tu cuenta y el escáner de sitios. Sin sesión, ninguna revisión guarda nada.
+- **Registro cerrable.** `Registration__Open=false` cierra el registro (por ejemplo, al publicarla); quien ya tiene cuenta sigue entrando.
+- **Sin JavaScript de terceros.** Todo es texto sin `innerHTML`, con una política de seguridad que solo permite archivos del propio sitio.
+
 ## Qué hace hoy
 
 | Módulo | Qué hace |
@@ -17,7 +25,8 @@ Todo se audita sobre **cuentas, dispositivos y sitios propios**, de forma ética
 | **2FA (TOTP)** | Verificación en dos pasos compatible con Google Authenticator, con códigos de un solo uso y códigos de recuperación. El secreto se guarda cifrado. |
 | **Registro de auditoría** | Cada evento de seguridad (registro, login, intentos fallidos, consultas) queda anotado con hora, IP y navegador. |
 | **Auditor de contraseñas** | Comprueba si una contraseña apareció en filtraciones reales (Have I Been Pwned) y estima su fortaleza. |
-| **Detector de amenazas** | Analiza URLs y huellas de archivos con VirusTotal, la reputación de una IP con AbuseIPDB, y cabeceras de correo para detectar phishing (SPF, DKIM, DMARC y suplantación). |
+| **Filtraciones de un correo** | Dice en qué filtraciones públicas aparece un correo y qué datos se expusieron (`POST /api/breaches/email`, servicio gratuito XposedOrNot, sin clave). No guarda el correo. |
+| **Detector de amenazas** | Analiza URLs y huellas de archivos con VirusTotal, la reputación de una IP con AbuseIPDB, y correos completos para detectar phishing (SPF, DKIM, DMARC, suplantación, enlaces engañosos y frases típicas de estafa), con un resumen en palabras simples. Todo el análisis del correo es local. |
 | **Escáner web** | Revisión pasiva y liviana de sitios propios (HTTPS, certificado, cabeceras de seguridad, cookies y archivos expuestos). Solo funciona si demuestras que el sitio es tuyo. |
 | **Reporte de exposición** | Junta los resultados que el usuario decide guardar en un puntaje de 0 a 100, con lo más urgente primero y recomendaciones. |
 
@@ -41,7 +50,7 @@ Todo se audita sobre **cuentas, dispositivos y sitios propios**, de forma ética
 | POST | `/api/passwords/check` | Revisar si una contraseña está filtrada y qué tan fuerte es |
 | POST | `/api/threats/url` | Analizar una URL |
 | GET | `/api/threats/file/{sha256}` | Consultar la huella de un archivo (el archivo nunca se sube) |
-| POST | `/api/threats/email-headers` | Analizar las cabeceras de un correo (SPF, DKIM, DMARC y suplantación) |
+| POST | `/api/threats/email-headers` | Analizar un correo (cabeceras, texto y enlaces) y devolver un resumen |
 | GET | `/api/threats/ip/{ip}` | Consultar la reputación de una IP pública |
 | GET | `/api/sites` | Lista de tus sitios registrados y si están verificados |
 | POST | `/api/sites` | Registrar un sitio propio (entrega las instrucciones de verificación) |
@@ -113,8 +122,8 @@ Estos módulos no escanean nada por sí mismos: analizan datos que el usuario ap
 
 ### Accesos a tu cuenta
 - `POST /api/access/review`: revisa solo, sin que pegues nada, el registro de accesos de tu cuenta de ShadowAudit (cuerpo opcional: `days` de 7 a 90 y `label`).
-- Avisa de IPs o navegadores nuevos en los últimos 7 días (si ya hay historial anterior), 5 o más intentos fallidos en 24 horas, 3 o más IPs distintas en una hora y reutilización de tokens de sesión. Las IPs se muestran con el último número oculto.
-- Limitaciones: solo cubre los accesos a ShadowAudit, no a otras cuentas (Google, Microsoft, etc.), y no calcula el país de cada IP.
+- Muestra una lista de dispositivos (navegador y sistema, ciudad y país, primer ingreso y último uso). Avisa de IPs o navegadores nuevos en los últimos 7 días (si ya hay historial anterior), 5 o más intentos fallidos en 24 horas, 3 o más IPs distintas en una hora y reutilización de tokens de sesión.
+- Limitaciones: solo cubre los accesos a ShadowAudit, no a otras cuentas (Google, Microsoft, etc.), y la ubicación es aproximada (ciudad y país según la IP).
 
 ## Reporte y puntaje de riesgo
 
@@ -221,13 +230,14 @@ POSTGRES_PASSWORD=$(-join ($p | ForEach-Object { $_.ToString('x2') }))
 JWT_SECRET_KEY=$([Convert]::ToBase64String($b))
 VIRUSTOTAL_API_KEY=
 ABUSEIPDB_API_KEY=
+ABSTRACT_API_KEY=
 "@ | Out-File -Encoding ascii .env
 
 # 2. Construir y levantar
 docker compose up -d --build
 ```
 
-La API queda en `http://localhost:8080` (solo accesible desde tu equipo). La documentación de Scalar no está disponible en este modo porque solo existe en desarrollo. Las claves de VirusTotal y AbuseIPDB son opcionales: pégalas en `.env` si las tienes. En Linux o macOS puedes generar los valores con `openssl rand -base64 48`.
+La API queda en `http://localhost:8080` (solo accesible desde tu equipo). La documentación de Scalar no está disponible en este modo porque solo existe en desarrollo. Las claves de VirusTotal, AbuseIPDB y Abstract API (esta última comprueba que un correo exista; plan gratis de 100 al mes) son opcionales: pégalas en `.env` si las tienes. En Linux o macOS puedes generar los valores con `openssl rand -base64 48`.
 
 Para apagarlo: `docker compose down` (conserva los datos) o `docker compose down -v` (borra también la base y las claves de cifrado).
 
@@ -249,6 +259,7 @@ dotnet user-secrets set "JwtSettings:SecretKey" "UNA_CLAVE_ALEATORIA_DE_AL_MENOS
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=shadowaudit;Username=postgres;Password=TU_CONTRASEÑA" --project ShadowAudit.API
 dotnet user-secrets set "VirusTotal:ApiKey" "TU_CLAVE_DE_VIRUSTOTAL" --project ShadowAudit.API   # opcional: solo para URLs y archivos
 dotnet user-secrets set "AbuseIPDB:ApiKey" "TU_CLAVE_DE_ABUSEIPDB" --project ShadowAudit.API     # opcional: solo para reputación de IPs
+dotnet user-secrets set "Abstract:ApiKey" "TU_CLAVE_DE_ABSTRACT" --project ShadowAudit.API         # opcional: comprueba que un correo exista
 
 # 3. Tablas y arranque
 dotnet ef database update --project ShadowAudit.API
@@ -277,9 +288,11 @@ Todo se puede definir con variables de entorno (en `appsettings` los `__` son `:
 
 La lista de sitios del módulo de huella digital proviene de [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (licencia CC BY-SA 4.0) y se incluye en `ShadowAudit.API/Data/wmn-data.json`. Ese archivo conserva su licencia original.
 
+La fuente de la interfaz es [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono), con licencia SIL Open Font License 1.1 (copia de la licencia en `ShadowAudit.API/wwwroot/fonts`). Los dibujos ASCII y el ojo son originales.
+
 Los fabricantes de las direcciones MAC (OUI) salen del registro público de la IEEE y se incluyen en `ShadowAudit.API/Data/oui.txt`.
 
-El país de cada IP sale de la base abierta IPtoASN (licencia PDDL), incluida en `ShadowAudit.API/Data/geoip-v4.txt`. La consulta es local: ninguna IP sale del servidor.
+El país de cada IP sale de la base abierta IPtoASN (licencia PDDL), incluida en `ShadowAudit.API/Data/geoip-v4.txt`. La consulta del país es local. Solo en el módulo Accesos, para mostrar la ciudad (ej. «Lima, Perú»), las IPs de tus ingresos se consultan en ipwho.is; si no responde, se muestra solo el país de esa tabla.
 
 ## Hoja de ruta
 

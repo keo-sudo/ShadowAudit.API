@@ -20,7 +20,7 @@ public class ExifUploadRequest
 }
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/location")]
 public class LocationController : ControllerBase
 {
@@ -36,7 +36,7 @@ public class LocationController : ControllerBase
     public async Task<IActionResult> Exif([FromForm] ExifUploadRequest request, CancellationToken ct)
     {
         var value = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (!Guid.TryParse(value, out var uid)) return Unauthorized();
+        Guid? userId = Guid.TryParse(value, out var parsedId) ? parsedId : null;
 
         var labelError = FindingStore.ValidateLabel(request.Label, out var label);
         if (labelError is not null) return BadRequest(new { message = labelError });
@@ -52,11 +52,11 @@ public class LocationController : ControllerBase
         if (!ExifAudit.TryAnalyze(ms, out var result) || result is null)
             return BadRequest(new { message = "El archivo no es una imagen compatible (JPG, PNG, HEIC, TIFF o WebP)." });
 
-        await WriteAudit(uid);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         FindingSaveResult? finding = null;
-        if (label is not null)
-            finding = await FindingStore.SaveAsync(_db, uid, FindingSource.Location, result.Risk, label, ct);
+        if (label is not null && userId is not null)
+            finding = await FindingStore.SaveAsync(_db, userId.Value, FindingSource.Location, result.Risk, label, ct);
 
         return Ok(new
         {

@@ -28,7 +28,9 @@ services:
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
       VirusTotal__ApiKey: ${VIRUSTOTAL_API_KEY}
       AbuseIPDB__ApiKey: ${ABUSEIPDB_API_KEY}
+      Abstract__ApiKey: ${ABSTRACT_API_KEY:-}
       Database__MigrateOnStartup: "true"
+      Registration__Open: ${REGISTRATION_OPEN:-true}
     volumes:
       - dpkeys:/keys
 

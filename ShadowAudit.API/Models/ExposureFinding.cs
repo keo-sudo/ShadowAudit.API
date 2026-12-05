@@ -8,7 +8,7 @@ public class ExposureFinding
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
 
-    // password, url, file, email, ip o web
+    // password, url, file, email, ip, web, footprint, network, iot, location, access o breach
     public string Source { get; set; } = string.Empty;
 
     // Riesgo normalizado: bajo, medio o alto
@@ -34,4 +34,5 @@ public static class FindingSource
     public const string Iot = "iot";
     public const string Location = "location";
     public const string Access = "access";
+    public const string Breach = "breach";
 }

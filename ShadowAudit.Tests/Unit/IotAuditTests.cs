@@ -30,4 +30,22 @@ public class IotAuditTests
         Assert.Equal(RiskLevels.Low, result.Risk);
         Assert.Empty(result.Findings);
     }
+
+    [Fact]
+    public void Entiende_la_salida_del_comando_de_PowerShell_sin_nmap()
+    {
+        var r = IotAudit.Analyze("Puertos abiertos de 192.168.1.50\n23/tcp open\n554/tcp open\n");
+
+        Assert.Equal("alto", r.Risk);
+        Assert.Equal(new[] { 23, 554 }, r.Findings.Select(f => f.Port).ToArray());
+    }
+
+    [Fact]
+    public void Si_el_comando_no_encuentra_nada_abierto_el_riesgo_es_bajo()
+    {
+        var r = IotAudit.Analyze("Puertos abiertos de 192.168.1.50");
+
+        Assert.Equal("bajo", r.Risk);
+        Assert.Empty(r.Findings);
+    }
 }

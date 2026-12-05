@@ -19,7 +19,7 @@ public record NetworkRequest(
     string? Label = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/network")]
 public class NetworkController : ControllerBase
 {
@@ -70,16 +70,16 @@ public class NetworkController : ControllerBase
     private async Task<IActionResult> Finish(string? rawLabel, string risk, object result, CancellationToken ct)
     {
         var value = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (!Guid.TryParse(value, out var uid)) return Unauthorized();
+        Guid? userId = Guid.TryParse(value, out var parsedId) ? parsedId : null;
 
         var labelError = FindingStore.ValidateLabel(rawLabel, out var label);
         if (labelError is not null) return BadRequest(new { message = labelError });
 
-        await WriteAudit(uid);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         FindingSaveResult? finding = null;
-        if (label is not null)
-            finding = await FindingStore.SaveAsync(_db, uid, FindingSource.Network, risk, label, ct);
+        if (label is not null && userId is not null)
+            finding = await FindingStore.SaveAsync(_db, userId.Value, FindingSource.Network, risk, label, ct);
 
         return Ok(new { result, note = "El texto que pegaste no se guarda.", finding });
     }

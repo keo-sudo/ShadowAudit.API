@@ -19,7 +19,7 @@ public record IotRequest(
     string? Label = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/iot")]
 public class IotController : ControllerBase
 {
@@ -33,17 +33,17 @@ public class IotController : ControllerBase
     public async Task<IActionResult> Ports([FromBody] IotRequest request, CancellationToken ct)
     {
         var value = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (!Guid.TryParse(value, out var uid)) return Unauthorized();
+        Guid? userId = Guid.TryParse(value, out var parsedId) ? parsedId : null;
 
         var labelError = FindingStore.ValidateLabel(request.Label, out var label);
         if (labelError is not null) return BadRequest(new { message = labelError });
 
         var result = IotAudit.Analyze(request.Output);
-        await WriteAudit(uid);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         FindingSaveResult? finding = null;
-        if (label is not null)
-            finding = await FindingStore.SaveAsync(_db, uid, FindingSource.Iot, result.Risk, label, ct);
+        if (label is not null && userId is not null)
+            finding = await FindingStore.SaveAsync(_db, userId.Value, FindingSource.Iot, result.Risk, label, ct);
 
         return Ok(new
         {

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Dónde existe mi nombre de usuario? - ShadowAudit</title>
+  <meta name="description" content="ShadowAudit revisa qué tan expuestos están tus datos en internet, en palabras simples.">
+  <meta name="theme-color" content="#0f0f0f">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+  <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="tool" data-tool="footprint">
+  <div class="app">
+    <aside class="side" id="side" aria-label="Menú"></aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="content">
+      <header class="bar">
+        <button type="button" class="menu-btn" id="menu-btn" aria-controls="side" aria-expanded="false">Menú</button>
+        <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
+        <span id="account"></span>
+      </header>
+      <main class="doc">
+          <h1 id="t-title">¿Dónde existe mi nombre de usuario?</h1>
+          <p class="lead" id="t-why"></p>
+          <div id="tool"></div>
+      </main>
+    </div>
+  </div>
+  <noscript><p class="nojs">Esta página necesita JavaScript para funcionar.</p></noscript>
+  <script src="ascii.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

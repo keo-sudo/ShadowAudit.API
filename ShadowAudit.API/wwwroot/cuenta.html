@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar o crear cuenta - ShadowAudit</title>
+  <meta name="description" content="ShadowAudit revisa qué tan expuestos están tus datos en internet, en palabras simples.">
+  <meta name="theme-color" content="#0f0f0f">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+  <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="account">
+  <div class="app">
+    <aside class="side" id="side" aria-label="Menú"></aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="content">
+      <header class="bar">
+        <button type="button" class="menu-btn" id="menu-btn" aria-controls="side" aria-expanded="false">Menú</button>
+        <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
+        <span id="account"></span>
+      </header>
+      <main class="doc">
+          <h1>Tu cuenta</h1>
+          <p class="lead">Es opcional. Sirve para guardar tu informe.</p>
+
+          <section id="auth">
+            <div class="tabs" role="tablist">
+              <button id="tab-login" type="button" role="tab" class="on">Entrar</button>
+              <button id="tab-register" type="button" role="tab">Crear cuenta</button>
+            </div>
+
+            <form id="form-login" autocomplete="on">
+              <label><span class="lab">Correo</span><input name="email" type="email" required autocomplete="username"></label>
+              <label><span class="lab">Contraseña</span><input name="password" type="password" required autocomplete="current-password"></label>
+              <label id="code-row" hidden><span class="lab">Código de 6 dígitos (verificación en dos pasos)</span>
+                <input name="code" inputmode="numeric" maxlength="16" autocomplete="one-time-code"></label>
+              <button type="submit" class="primary">Entrar</button>
+              <p class="msg" role="status"></p>
+            </form>
+
+            <form id="form-register" hidden autocomplete="on">
+              <label><span class="lab">Nombre de usuario</span><input name="username" required minlength="3" maxlength="50" autocomplete="username"></label>
+              <label><span class="lab">Correo</span><input name="email" type="email" required autocomplete="email"></label>
+              <label><span class="lab">Contraseña</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+              <p class="small">Mínimo 12 caracteres. Una frase larga funciona muy bien.</p>
+              <button type="submit" class="primary">Crear cuenta</button>
+              <p class="msg" role="status"></p>
+            </form>
+            <p id="closed" class="msg warn" hidden>El registro está cerrado por ahora. Si ya tienes cuenta, usa «Entrar».</p>
+          </section>
+
+          <section id="done" hidden>
+            <p id="done-name"></p>
+            <p><a href="informe.html">Ver mi informe</a> &nbsp; <a href="index.html">Volver al inicio</a></p>
+          </section>
+      </main>
+    </div>
+  </div>
+  <noscript><p class="nojs">Esta página necesita JavaScript para funcionar.</p></noscript>
+  <script src="ascii.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

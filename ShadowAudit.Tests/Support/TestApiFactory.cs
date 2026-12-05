@@ -19,13 +19,28 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
 
     public FakeTlsProbe Tls { get; } = new();
 
+    public FakeMailDomainChecker Mail { get; } = new();
+
+    public FakeEmailVerifier Verifier { get; } = new();
+
+    public FakeServerPublicIp ServerIp { get; } = new();
+
+    public FakeCityLocator Cities { get; } = new();
+
     public Func<SentRequest, HttpResponseMessage> SiteResponder { get; set; } = FakeSites.Healthy;
 
     public FakeHttpHandler SiteHandler { get; }
 
+    // Respuesta falsa de XposedOrNot (filtraciones de un correo). Por defecto: 1 filtracion con contrasenas en texto plano.
+    public Func<SentRequest, HttpResponseMessage> BreachResponder { get; set; } = _ =>
+        FakeHttpHandler.Response(System.Net.HttpStatusCode.OK, FakeBreaches.OneBreach);
+
+    public FakeHttpHandler BreachHandler { get; }
+
     public TestApiFactory()
     {
         SiteHandler = new FakeHttpHandler(request => SiteResponder(request));
+        BreachHandler = new FakeHttpHandler(request => BreachResponder(request));
         WebScanner.DefaultProbeDelay = TimeSpan.Zero;
     }
 
@@ -40,6 +55,13 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<IDnsTxtResolver>(Dns);
             services.AddSingleton<ITlsProbe>(Tls);
+            services.AddSingleton<IMailDomainChecker>(Mail);
+            services.AddSingleton<IEmailVerifier>(Verifier);
+            services.AddSingleton<IServerPublicIp>(ServerIp);
+            services.AddSingleton<ICityLocator>(Cities);
+            services.AddHttpClient<BreachService>()
+                .ConfigurePrimaryHttpMessageHandler(() => BreachHandler)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient<SiteProbe>()
                 .ConfigurePrimaryHttpMessageHandler(() => SiteHandler)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
@@ -83,4 +105,11 @@ public sealed class TestIpStartupFilter : IStartupFilter
 
         next(app);
     };
+}
+
+public static class FakeBreaches
+{
+    public const string OneBreach = """{"ExposedBreaches":{"breaches_details":[{"breach":"AlienStealerLogs","details":"Stealer logs from a Telegram channel.","domain":"","industry":"Miscellaneous","password_risk":"plaintext","references":"","xposed_data":"Email addresses;Passwords","xposed_date":"2025","xposed_records":299646818}]}}""";
+
+    public const string Real = """{"BreachMetrics":{"risk":[{"risk_label":"Moderate","risk_score":31}]},"ExposedBreaches":{"breaches_details":[{"breach":"AlienStealerLogs","details":"ALIEN TXTBASE, a stealer log collection.","password_risk":"plaintext","references":"","xposed_data":"Email addresses;Passwords","xposed_date":"2025","xposed_records":299646818},{"breach":"Alleged-SOCRadar","details":"Scraped emails.","password_risk":"unknown","references":"https://socradar.io/response","xposed_data":"Email addresses","xposed_date":"2024","xposed_records":282977267},{"breach":"SoarGames","details":"Gaming website breach.","password_risk":"easytocrack","references":"","xposed_data":"Usernames;Passwords;Email addresses;IP addresses","xposed_date":"2019","xposed_records":4780546},{"breach":"Canva","details":"Design company breach.","password_risk":"unknown","references":"javascript:alert(1)","xposed_data":"Email addresses;Names;Usernames","xposed_date":"2019","xposed_records":137504762}]}}""";
 }

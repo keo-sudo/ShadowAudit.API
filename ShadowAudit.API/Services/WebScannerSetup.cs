@@ -6,6 +6,7 @@ public static class WebScannerSetup
     {
         services.AddSingleton<IDnsTxtResolver, DnsClientTxtResolver>();
         services.AddSingleton<ITlsProbe, TlsProbe>();
+        services.AddSingleton<IMailDomainChecker, DnsMailDomainChecker>();
 
         services.AddHttpClient<SiteProbe>(client =>
         {

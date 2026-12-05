@@ -24,7 +24,7 @@ public record ThreatUrlRequest(
     string? Label = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/threats")]
 public class ThreatsController : ControllerBase
 {
@@ -43,7 +43,6 @@ public class ThreatsController : ControllerBase
     public async Task<IActionResult> CheckUrl([FromBody] ThreatUrlRequest request, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
 
         var error = ValidateUrl(request.Url.Trim(), out var normalized, out var hasQuery);
         if (error is not null) return BadRequest(new { message = error });
@@ -54,8 +53,8 @@ public class ThreatsController : ControllerBase
         if (labelError is not null) return BadRequest(new { message = labelError });
 
         var report = await _vt.CheckUrlAsync(normalized, ct);
-        var finding = await SaveFindingAsync(report, FindingSource.Url, findingLabel, userId.Value, ct);
-        await WriteAudit(userId.Value, "ThreatCheckUrl");
+        var finding = await SaveFindingAsync(report, FindingSource.Url, findingLabel, userId, ct);
+        if (userId is not null) await WriteAudit(userId.Value, "ThreatCheckUrl");
 
         var note = hasQuery
             ? "La dirección tiene parámetros. VirusTotal puede hacer visibles para otros los enlaces que se analizan: evita enlaces con datos privados."
@@ -68,7 +67,6 @@ public class ThreatsController : ControllerBase
     public async Task<IActionResult> CheckFile(string sha256, [FromQuery] string? label, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
 
         if (!Sha256Regex.IsMatch(sha256))
             return BadRequest(new { message = "La huella debe ser un SHA-256: 64 caracteres hexadecimales." });
@@ -77,17 +75,17 @@ public class ThreatsController : ControllerBase
         if (labelError is not null) return BadRequest(new { message = labelError });
 
         var report = await _vt.CheckFileAsync(sha256, ct);
-        var finding = await SaveFindingAsync(report, FindingSource.File, findingLabel, userId.Value, ct);
-        await WriteAudit(userId.Value, "ThreatCheckFile");
+        var finding = await SaveFindingAsync(report, FindingSource.File, findingLabel, userId, ct);
+        if (userId is not null) await WriteAudit(userId.Value, "ThreatCheckFile");
 
         return BuildResponse(report, null, finding);
     }
 
     // Guarda el hallazgo solo si el usuario mandó etiqueta y VirusTotal dio un resultado.
     private async Task<FindingSaveResult?> SaveFindingAsync(
-        VtReport report, string source, string? findingLabel, Guid userId, CancellationToken ct)
+        VtReport report, string source, string? findingLabel, Guid? userId, CancellationToken ct)
     {
-        if (findingLabel is null) return null;
+        if (findingLabel is null || userId is null) return null;
 
         if (report.Status != VtStatus.Found)
         {
@@ -97,7 +95,7 @@ public class ThreatsController : ControllerBase
 
         var (risk, _) = Assess(report.Stats!);
         return await FindingStore.SaveAsync(
-            _db, userId, source, RiskNormalizer.FromText(risk), findingLabel, ct);
+            _db, userId.Value, source, RiskNormalizer.FromText(risk), findingLabel, ct);
     }
 
     private IActionResult BuildResponse(VtReport report, string? note, FindingSaveResult? finding)

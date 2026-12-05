@@ -29,11 +29,12 @@ public class FootprintTests
         _f.NewClient(ip).Bearer(token).PostAsJsonAsync("/api/footprint/username", new { username, label });
 
     [Fact]
-    public async Task Exige_login()
+    public async Task Funciona_sin_cuenta_y_no_guarda_nada()
     {
-        var response = await _f.NewClient().PostAsJsonAsync("/api/footprint/username", new { username = "keo" });
+        var response = await _f.NewClient().PostAsJsonAsync("/api/footprint/username", new { username = "keo", label = "mi huella" });
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, (await response.Json()).GetProperty("finding").ValueKind);
     }
 
     [Theory]
@@ -100,12 +101,12 @@ public class FootprintTests
     }
 
     [Fact]
-    public async Task Tiene_limite_de_5_consultas_por_hora_por_ip()
+    public async Task Tiene_limite_de_20_consultas_por_hora_por_ip()
     {
         var token = await NewTokenAsync();
         var ip = TestApiFactory.NextIp();
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 20; i++)
             Assert.Equal(HttpStatusCode.OK, (await Check(token, "keo-prueba", null, ip)).StatusCode);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Check(token, "keo-prueba", null, ip)).StatusCode);

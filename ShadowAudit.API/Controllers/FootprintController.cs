@@ -20,7 +20,7 @@ public record FootprintRequest(
     string[]? Categories = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/footprint")]
 public class FootprintController : ControllerBase
 {
@@ -34,12 +34,10 @@ public class FootprintController : ControllerBase
     }
 
     [HttpPost("username")]
-    [SiteRateLimit("footprint", 5, 60)]
+    [SiteRateLimit("footprint", 20, 60)]
     public async Task<IActionResult> CheckUsername([FromBody] FootprintRequest request, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
-        var uid = userId.Value;
 
         if (!UsernameRules.IsValid(request.Username))
             return BadRequest(new { message = "El usuario solo puede tener letras, números, punto, guion y guion bajo (hasta 39 caracteres) y debe empezar con letra o número." });
@@ -52,11 +50,11 @@ public class FootprintController : ControllerBase
         var results = await _checker.CheckAsync(request.Username, ct, request.Categories);
         var risk = FootprintChecker.Risk(results);
 
-        await WriteAudit(uid);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         FindingSaveResult? finding = null;
-        if (label is not null)
-            finding = await FindingStore.SaveAsync(_db, uid, FindingSource.Footprint, risk, label, ct);
+        if (label is not null && userId is not null)
+            finding = await FindingStore.SaveAsync(_db, userId.Value, FindingSource.Footprint, risk, label, ct);
 
         return Ok(new
         {

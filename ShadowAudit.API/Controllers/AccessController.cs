@@ -25,7 +25,15 @@ public class AccessController : ControllerBase
 {
     private readonly ShadowAuditDbContext _db;
 
-    public AccessController(ShadowAuditDbContext db) => _db = db;
+    private readonly IServerPublicIp _publicIp;
+    private readonly ICityLocator _cities;
+
+    public AccessController(ShadowAuditDbContext db, IServerPublicIp publicIp, ICityLocator cities)
+    {
+        _db = db;
+        _publicIp = publicIp;
+        _cities = cities;
+    }
 
     [HttpPost("review")]
     [SiteRateLimit("access", 20, 60)]
@@ -50,7 +58,23 @@ public class AccessController : ControllerBase
             .Select(a => new AccessEvent(a.Action, a.IpAddress, a.UserAgent, a.CreatedAt))
             .ToListAsync(ct);
 
-        var result = AccessAudit.Analyze(events, now, GeoIp.Country);
+        // Si algun ingreso vino de la red local, se ubica con la IP publica del servidor (solo aplica a quien lo corre en su propia PC).
+        string? serverIp = null;
+        if (events.Any(e => AccessAudit.IsPrivate(e.Ip)))
+            serverIp = await _publicIp.GetAsync(ct);
+        var serverCountry = GeoIp.Country(serverIp);
+        Func<string, string?> countryOf = ip => GeoIp.Country(ip) ?? (AccessAudit.IsPrivate(ip) ? serverCountry : null);
+
+        // Ciudad y pais de cada IP distinta (maximo 10). Las IPs de la red local se ubican con la IP publica del servidor.
+        var places = new Dictionary<string, string?>();
+        foreach (var ip in events.Where(e => e.Action == "LoginSuccess").Select(e => e.Ip).Distinct().Take(10))
+        {
+            var target = AccessAudit.IsPrivate(ip) ? serverIp : ip;
+            places[ip] = target is null ? null : await _cities.LocateAsync(target, ct);
+        }
+        Func<string, string?> placeOf = ip => places.TryGetValue(ip, out var pl) && pl is not null ? pl : countryOf(ip);
+
+        var result = AccessAudit.Analyze(events, now, countryOf, placeOf);
         await WriteAudit(uid);
 
         FindingSaveResult? finding = null;
@@ -68,7 +92,17 @@ public class AccessController : ControllerBase
             newDevices = result.NewDevices,
             newCountries = result.NewCountries ?? Array.Empty<string>(),
             findings = result.Findings,
-            note = "Solo se revisa el registro de accesos de tu cuenta en ShadowAudit. Las IPs se muestran con el último número oculto.",
+            devices = (result.Devices ?? Array.Empty<AccessDevice>()).Select(d => new
+            {
+                name = d.Name,
+                country = d.Country,
+                firstUse = DateTime.SpecifyKind(d.FirstUse, DateTimeKind.Utc),
+                lastUse = DateTime.SpecifyKind(d.LastUse, DateTimeKind.Utc),
+                logins = d.Logins,
+                isNew = d.IsNew,
+                current = d.Name == AccessAudit.DeviceName(Request.Headers.UserAgent.ToString())
+            }),
+            note = "Solo se revisa el registro de accesos de tu cuenta en ShadowAudit. La ciudad se consulta en ipwho.is.",
             finding
         });
     }

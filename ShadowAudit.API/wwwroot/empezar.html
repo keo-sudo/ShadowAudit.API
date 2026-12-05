@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acerca de - ShadowAudit</title>
+  <meta name="description" content="ShadowAudit revisa qué tan expuestos están tus datos en internet, en palabras simples.">
+  <meta name="theme-color" content="#0f0f0f">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+  <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="start">
+  <div class="app">
+    <aside class="side" id="side" aria-label="Menú"></aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="content">
+      <header class="bar">
+        <button type="button" class="menu-btn" id="menu-btn" aria-controls="side" aria-expanded="false">Menú</button>
+        <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
+        <span id="account"></span>
+      </header>
+      <main class="doc">
+          <h1>Somos ShadowAudit</h1>
+          <div class="intro">
+            <p><strong>Te ayudamos a saber qué tan expuesto estás en internet</strong>, en palabras simples y sin que tengas que ser experto.</p>
+            <p><strong>Nuestro objetivo</strong> es que cualquier persona pueda revisar sus propias cuentas y aparatos, y saber qué arreglar primero.</p>
+            <p><strong>Nos enfocamos en tres cosas:</strong> revisar solo lo tuyo, no guardar lo que escribes y explicar todo en español claro.</p>
+            <p class="small">Creado por <a href="https://github.com/keo-sudo" target="_blank" rel="noopener noreferrer">Renzo Zavala</a> (a veces conocido como Keo).<br>Hecho con .NET 10, PostgreSQL, Docker y GitHub Actions. <a href="https://github.com/keo-sudo/ShadowAudit.API" target="_blank" rel="noopener noreferrer">Código abierto</a>.</p>
+          </div>
+          <h2 class="ask">¿Qué quieres revisar?</h2>
+          <div id="modules"></div>
+      </main>
+    </div>
+  </div>
+  <noscript><p class="nojs">Esta página necesita JavaScript para funcionar.</p></noscript>
+  <script src="ascii.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

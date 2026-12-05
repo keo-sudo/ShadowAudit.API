@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -21,7 +21,7 @@ public record EmailHeadersRequest(
     string? Label = null);
 
 [ApiController]
-[Authorize]
+[AllowAnonymous]
 [Route("api/threats")]
 public class EmailThreatsController : ControllerBase
 {
@@ -37,17 +37,16 @@ public class EmailThreatsController : ControllerBase
     public async Task<IActionResult> AnalyzeHeaders([FromBody] EmailHeadersRequest request, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
-        if (userId is null) return Unauthorized();
 
         var labelError = FindingStore.ValidateLabel(request.Label, out var findingLabel);
         if (labelError is not null) return BadRequest(new { message = labelError });
 
         var analysis = EmailHeaderAnalyzer.Analyze(request.Headers);
 
-        await WriteAudit(userId.Value);
+        if (userId is not null) await WriteAudit(userId.Value);
 
         FindingSaveResult? finding = null;
-        if (findingLabel is not null)
+        if (findingLabel is not null && userId is not null)
         {
             finding = await FindingStore.SaveAsync(
                 _db, userId.Value, FindingSource.Email,
@@ -59,6 +58,13 @@ public class EmailThreatsController : ControllerBase
             analysis.Risk,
             analysis.Score,
             analysis.Verdict,
+            analysis.Summary,
+            content = new
+            {
+                read = analysis.BodyRead,
+                links = analysis.LinkCount,
+                linkHosts = analysis.LinkHosts ?? new List<string>()
+            },
             authentication = new
             {
                 spf = analysis.Spf,
@@ -80,7 +86,7 @@ public class EmailThreatsController : ControllerBase
                 publicIps = analysis.PublicIps
             },
             analysis.Findings,
-            note = "SPF, DKIM y DMARC solo son confiables si los anotó tu propio proveedor de correo (la cabecera de más arriba). El análisis no revisa el contenido, los enlaces ni los adjuntos.",
+            note = "SPF, DKIM y DMARC solo son confiables si los anotó tu propio proveedor de correo (la cabecera de más arriba). El análisis busca señales de estafa en el texto y los enlaces, pero no abre los enlaces ni los adjuntos, y no entiende todo lo que dice el mensaje.",
             finding
         });
     }
