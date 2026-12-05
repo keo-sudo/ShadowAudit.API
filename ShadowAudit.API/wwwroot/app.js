@@ -348,22 +348,22 @@ function link(url, text) {
 
 
   var META = {
-    password: ['contrasena.html', 'POST', '/api/passwords/check'],
-    breach: ['correo.html', 'POST', '/api/breaches/email'],
-    footprint: ['huella.html', 'POST', '/api/footprint/username'],
-    email: ['correo.html#phishing', 'POST', '/api/threats/email-headers'],
-    photo: ['foto.html', 'POST', '/api/location/exif'],
-    wifi: ['red.html', 'POST', '/api/network/wifi'],
-    ports: ['red.html#puertos', 'POST', '/api/network/ports'],
-    iot: ['camaras.html', 'POST', '/api/iot/ports'],
-    ip: ['ip.html', 'GET', '/api/threats/ip/{ip}'],
-    url: ['enlace.html', 'POST', '/api/threats/url'],
-    access: ['accesos.html', 'POST', '/api/access/review']
+    password: ['contrasena', 'POST', '/api/passwords/check'],
+    breach: ['correo', 'POST', '/api/breaches/email'],
+    footprint: ['huella', 'POST', '/api/footprint/username'],
+    email: ['correo#phishing', 'POST', '/api/threats/email-headers'],
+    photo: ['foto', 'POST', '/api/location/exif'],
+    wifi: ['red', 'POST', '/api/network/wifi'],
+    ports: ['red#puertos', 'POST', '/api/network/ports'],
+    iot: ['camaras', 'POST', '/api/iot/ports'],
+    ip: ['ip', 'GET', '/api/threats/ip/{ip}'],
+    url: ['enlace', 'POST', '/api/threats/url'],
+    access: ['accesos', 'POST', '/api/access/review']
   };
   var BENEFIT = {"breach": "Sabrás qué datos tuyos andan filtrados y qué cambiar.", "password": "Sabrás si debes cambiarla ya.", "footprint": "Verás qué tan visible eres y si hay perfiles que no son tuyos.", "email": "Evitas caer en una estafa.", "photo": "Evitas mostrar sin querer dónde vives.", "wifi": "Sabrás si tu red es fácil de vulnerar.", "ports": "Cierras puertas que nadie debería usar.", "iot": "Sabrás si otros podrían ver tu cámara.", "ip": "Sabrás si quien te escribió es sospechoso.", "url": "Evitas abrir enlaces peligrosos.", "access": "Detectas si alguien más entró a tu cuenta."};
   Object.keys(META).forEach(function (k) { TOOLS[k].file = META[k][0]; TOOLS[k].benefit = BENEFIT[k]; TOOLS[k].method = META[k][1]; TOOLS[k].path = META[k][2]; });
 
-  var here = (location.pathname.split('/').pop() || 'index.html');
+  var here = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '');
 
   // ---------- resultado: una caja debajo de cada formulario ----------
   function showIn(box, nodes) {
@@ -390,11 +390,11 @@ function link(url, text) {
     GROUPS.forEach(function (g) {
       group(g.name.replace(' y tu cuenta', ''), g.tools.filter(function (t) { return !t.needsAccount && !t.noMenu; }).map(function (t) { return item(t.file, t.label); }));
     });
-    var acct = item('cuenta.html', 'Cuenta'); acct.firstChild.classList.add('strong');
-    var box = el.apply(null, ['ul', { 'class': 'acct' }].concat(token ? [acct, item('informe.html', 'Mi informe'), item(TOOLS.access.file, 'Accesos')] : [acct]));
+    var acct = item('cuenta', 'Cuenta'); acct.firstChild.classList.add('strong');
+    var box = el.apply(null, ['ul', { 'class': 'acct' }].concat(token ? [acct, item('informe', 'Mi informe'), item(TOOLS.access.file, 'Accesos')] : [acct]));
 
-    var intro = el('ul', { 'class': 'intro-nav' }, item('empezar.html', 'Acerca de'));
-    side.replaceChildren(el('a', { 'class': 'brand', href: 'index.html' }, el('img', { src: 'img/logo.svg', width: 26, height: 26, alt: '' }), el('span', { text: 'ShadowAudit' })), intro, nav, box);
+    var intro = el('ul', { 'class': 'intro-nav' }, item('empezar', 'Acerca de'));
+    side.replaceChildren(el('a', { 'class': 'brand', href: '/' }, el('img', { src: 'img/logo.svg', width: 26, height: 26, alt: '' }), el('span', { text: 'ShadowAudit' })), intro, nav, box);
 
     var btn = $('#menu-btn'), scrim = $('#scrim');
     function setOpen(o) {
@@ -406,18 +406,18 @@ function link(url, text) {
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (side.classList.contains('open')) setOpen(false);
-      else if (document.activeElement === document.body) location.href = 'index.html';
+      else if (document.activeElement === document.body) location.href = '/';
     });
   }
 
   function crumbs(last) {
     var c = $('#crumbs');
     if (!c) return;
-    if (here === 'index.html') {
-      c.replaceChildren(el('a', { 'class': 'brand', href: 'index.html' }, el('img', { src: 'img/logo.svg', width: 26, height: 26, alt: '' }), el('span', { text: 'ShadowAudit' })));
+    if (here === 'index') {
+      c.replaceChildren(el('a', { 'class': 'brand', href: '/' }, el('img', { src: 'img/logo.svg', width: 26, height: 26, alt: '' }), el('span', { text: 'ShadowAudit' })));
       return;
     }
-    c.replaceChildren(el('a', { href: 'index.html', text: 'Inicio' }), el('span', { 'aria-hidden': 'true', text: '/' }), el('span', { 'class': 'now', text: last || document.title.replace(' - ShadowAudit', '') }));
+    c.replaceChildren(el('a', { href: '/', text: 'Inicio' }), el('span', { 'aria-hidden': 'true', text: '/' }), el('span', { 'class': 'now', text: last || document.title.replace(' - ShadowAudit', '') }));
   }
 
   // Bloque con un comando y un botón para copiarlo con un solo clic.
@@ -466,8 +466,8 @@ function link(url, text) {
   }
 
   function gate(text) {
-    var next = (location.pathname.split('/').pop() || '').replace(/[^a-z.]/g, '');
-    return el('div', { 'class': 'gate' }, p(text), el('p', null, el('a', { href: 'cuenta.html' + (next ? '?next=' + next : ''), text: 'Entrar o crear cuenta (es gratis)' })));
+    var next = (location.pathname.split('/').pop() || '').replace(/[^a-z]/g, '');
+    return el('div', { 'class': 'gate' }, p(text), el('p', null, el('a', { href: 'cuenta' + (next ? '?next=' + next : ''), text: 'Entrar o crear cuenta (es gratis)' })));
   }
 
   function buildTool(t, root) {
@@ -589,7 +589,7 @@ function link(url, text) {
   // ---------- cuenta (opcional) ----------
   function goNext() {
     var n = new URLSearchParams(location.search).get('next');
-    location.href = n && /^[a-z]+\.html$/.test(n) ? n : 'index.html';
+    location.href = n && /^[a-z]+$/.test(n) ? n : '/';
   }
 
   function tab(which) {
@@ -673,10 +673,10 @@ function link(url, text) {
     if (!acc) return;
     if (token) {
       var out = el('button', { type: 'button', text: 'Salir' });
-      out.addEventListener('click', async function () { await api('/api/auth/logout', { method: 'POST' }); clearSession(); location.href = 'index.html'; });
+      out.addEventListener('click', async function () { await api('/api/auth/logout', { method: 'POST' }); clearSession(); location.href = '/'; });
       acc.replaceChildren(el('span', { 'class': 'who', text: username ? 'Hola, ' + username : 'Con cuenta' }), out);
     } else if (document.body.dataset.page !== 'account') {
-      acc.replaceChildren(el('a', { href: 'cuenta.html?tab=registro', text: 'Registrarse' }));
+      acc.replaceChildren(el('a', { href: 'cuenta?tab=registro', text: 'Registrarse' }));
     }
   }
 

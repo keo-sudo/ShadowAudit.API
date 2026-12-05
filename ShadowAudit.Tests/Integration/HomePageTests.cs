@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -39,23 +39,43 @@ public class HomePageTests
     [InlineData("/img/ojo.png")]
     [InlineData("/img/logo.svg")]
     [InlineData("/fonts/share-tech-mono-latin-400-normal.woff2")]
-    [InlineData("/empezar.html")]
-    [InlineData("/cuenta.html")]
-    [InlineData("/informe.html")]
-    [InlineData("/accesos.html")]
-    [InlineData("/contrasena.html")]
-    [InlineData("/huella.html")]
-    [InlineData("/correo.html")]
-    [InlineData("/foto.html")]
-    [InlineData("/red.html")]
-    [InlineData("/camaras.html")]
-    [InlineData("/ip.html")]
-    [InlineData("/enlace.html")]
+    [InlineData("/empezar")]
+    [InlineData("/cuenta")]
+    [InlineData("/informe")]
+    [InlineData("/accesos")]
+    [InlineData("/contrasena")]
+    [InlineData("/huella")]
+    [InlineData("/correo")]
+    [InlineData("/foto")]
+    [InlineData("/red")]
+    [InlineData("/camaras")]
+    [InlineData("/ip")]
+    [InlineData("/enlace")]
     public async Task Page_files_are_served(string path)
     {
         var response = await _f.NewClient().GetAsync(path);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/correo.html", "/correo")]
+    [InlineData("/index.html", "/")]
+    [InlineData("/red.html?x=1", "/red?x=1")]
+    public async Task Old_html_addresses_redirect_to_the_clean_one(string old, string clean)
+    {
+        var response = await _f.NewClient().GetAsync(old);
+
+        Assert.Equal(HttpStatusCode.MovedPermanently, response.StatusCode);
+        Assert.Equal(clean, response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task A_clean_address_with_no_file_behind_it_is_not_found()
+    {
+        var response = await _f.NewClient().GetAsync("/no-existe");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

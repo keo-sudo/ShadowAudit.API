@@ -468,6 +468,30 @@ else
 
 app.UseHttpsRedirection();
 
+// Direcciones limpias: /correo en vez de /correo.html, y / en vez de /index.html.
+// Las direcciones viejas con .html redirigen a la limpia (así no hay dos direcciones para la misma página).
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    var isRead = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+
+    if (isRead && path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+    {
+        var clean = path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) ? "/" : path[..^5];
+        context.Response.Redirect(clean + context.Request.QueryString, permanent: true);
+        return;
+    }
+
+    // /correo -> wwwroot/correo.html (solo si ese archivo existe; sin puntos ni "..", no sale de wwwroot)
+    if (isRead && path.Length > 1 && !path.Contains('.') && !path.StartsWith("/api", StringComparison.OrdinalIgnoreCase)
+        && app.Environment.WebRootFileProvider.GetFileInfo(path + ".html").Exists)
+    {
+        context.Request.Path = path + ".html";
+    }
+
+    await next();
+});
+
 // Página de inicio (wwwroot/index.html)
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
