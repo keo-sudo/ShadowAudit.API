@@ -5,6 +5,7 @@ services:
     name: shadowaudit
     runtime: docker
     plan: free
+    region: virginia
     healthCheckPath: /api/config
     envVars:
       - key: ASPNETCORE_HTTP_PORTS
