@@ -2,7 +2,7 @@
 # Las variables con sync:false se piden al crear el servicio (nunca se guardan en Git).
 services:
   - type: web
-    name: shadowaudit-api
+    name: shadowaudit
     runtime: docker
     plan: free
     healthCheckPath: /api/config
